@@ -2,74 +2,87 @@ body {
     color: #fff;
 }
 
+#question {
+    font-size: 1.4rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.4;
+}
+
 .choice-container {
     display: flex;
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.6rem;
     width: 100%;
     border-radius: 4px;
     background: hotpink;
-    font-size: 3rem;
-    min-width: 80rem;
+    font-size: 1.2rem;
 }
 
 .choice-container:hover {
     cursor: pointer;
-    box-shadow: 0 0.4rem 1.4rem 0 pink;
+    box-shadow: 0 0.2rem 0.8rem 0 pink;
     transform: scale(1.02);
-    transform: transform 100ms;
+    transition: transform 100ms;
 }
 
 .choice-prefix {
-    padding: 2rem 2.5rem;
+    padding: 1rem 1.2rem;
     color: white;
+    font-weight: bold;
 }
 
 .choice-text {
-    padding: 2rem;
+    padding: 1rem;
     width: 100%;
 }
 
-/* below two correct and incorrect is choice of player, incase if choice is true, than it's highlighted in green, otherwise red */
-
 .correct {
-    background: linear-gradient(32deg, rgba(11, 223, 36) 0%, rgb(41, 232, 111) 100%);
+    background: linear-gradient(32deg, rgba(11, 223, 36, 1) 0%, rgb(41, 232, 111) 100%);
 }
 
 .incorrect {
-    background: linear-gradient(32deg, rgba(230, 29, 29, 1) 0%, rgb(224, 11, 11, 1) 100%);
+    background: linear-gradient(32deg, rgba(230, 29, 29, 1) 0%, rgb(224, 11, 11) 100%);
 }
 
 /* Heads up Display */
 #hud {
     display: flex;
     justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
 }
 
 .hud-prefix {
     text-align: center;
-    font-size: 2rem;
+    font-size: 1.2rem;
 }
 
 .hud-main-text {
     text-align: center;
+    font-size: 2rem;
 }
 
-#progressBar {
-    width: 20rem;
-    height: 3rem;
-    border: 0.2rem solid yellow;
-    margin-top: 2rem;
-    border-radius: 50px;
-    overflow: hidden;
+.timer-item {
+    text-align: center;
 }
 
 #iTimeShow {
-    text-align: center;
-    font-size: 2rem;
-
-
+    font-size: 1.2rem;
 }
 
+#timer {
+    font-size: 1.4rem !important;
+}
+
+#progressBar {
+    width: 15rem;
+    height: 2rem;
+    border: 0.2rem solid yellow;
+    margin-top: 0.5rem;
+    border-radius: 50px;
+    overflow: hidden;
+}
 
 #progressBarFull {
     height: 100%;
@@ -77,8 +90,25 @@ body {
     width: 0%;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 600px) {
+    #hud {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
     .choice-container {
-        min-width: 40rem;
+        font-size: 1rem;
+    }
+
+    #question {
+        font-size: 1.2rem;
+    }
+
+    .choice-prefix {
+        padding: 0.8rem 1rem;
+    }
+
+    .choice-text {
+        padding: 0.8rem;
     }
 }
