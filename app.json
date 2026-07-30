@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "QA Testing Quiz",
+    "slug": "qa-testing-quiz",
+    "owner": "annemarywynter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "qatestingquiz",
+    "userInterfaceStyle": "automatic",
+    "primaryColor": "#4C2CE0",
+    "ios": {
+      "bundleIdentifier": "com.annemarywynter.qatestingquiz",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.annemarywynter.qatestingquiz",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#4C2CE0",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#4C2CE0",
+          "dark": {
+            "backgroundColor": "#2A1878"
+          },
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 132
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "02b9645f-e23a-4113-bf78-9e82ef798ced"
+      }
+    }
+  }
+}
