@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { advance, answerCurrentQuestion, el, readNumber, resetStorage } from './helpers';
+import {
+  advance,
+  answerCurrentQuestion,
+  el,
+  openPractice,
+  readNumber,
+  resetStorage,
+} from './helpers';
 
 const startEasySmoke = async (page: import('@playwright/test').Page) => {
   await el(page, 'category-card-smoke').click();
@@ -8,9 +15,14 @@ const startEasySmoke = async (page: import('@playwright/test').Page) => {
   await expect(el(page, 'quiz-question')).toBeVisible();
 };
 
-test.describe('taking a quiz', () => {
+/**
+ * These are the timed, scored runs — the challenge and free play by level. They
+ * live on the Practice tab; the path's untimed lessons are covered separately.
+ */
+test.describe('taking a timed quiz', () => {
   test.beforeEach(async ({ page }) => {
     await resetStorage(page);
+    await openPractice(page);
   });
 
   test('shows a question, four choices, and the run header', async ({ page }) => {
@@ -104,7 +116,7 @@ test.describe('taking a quiz', () => {
     await expect(el(page, 'quiz-progress-text')).toContainText('Question 1 of 9');
   });
 
-  test('mixed quiz spans categories and shows per-question difficulty', async ({ page }) => {
+  test('the timed challenge spans categories and shows per-question difficulty', async ({ page }) => {
     await el(page, 'start-mixed-quiz').click();
 
     await expect(el(page, 'quiz-progress-text')).toContainText('Question 1 of 12');

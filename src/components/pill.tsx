@@ -42,6 +42,22 @@ export function withAlpha(hex: string, alpha: number) {
   return `#${normalized}${value}`;
 }
 
+/**
+ * Multiplies each channel of a 6-digit hex towards black. Used for the shelf
+ * under a chunky button, which has to stay opaque — an alpha overlay would let
+ * the page background show through and break the solid-block illusion.
+ */
+export function darken(hex: string, amount: number) {
+  const normalized = hex.replace('#', '');
+  if (normalized.length !== 6) return hex;
+  const factor = 1 - Math.min(1, Math.max(0, amount));
+  const channel = (offset: number) =>
+    Math.round(parseInt(normalized.slice(offset, offset + 2), 16) * factor)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(2)}${channel(4)}`;
+}
+
 const styles = StyleSheet.create({
   pill: {
     paddingHorizontal: Spacing.three,

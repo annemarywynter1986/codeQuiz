@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Surface } from '@/components/card';
@@ -10,20 +10,30 @@ import { StatTile } from '@/components/stat-tile';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
-import { CATEGORIES, DIFFICULTIES, DIFFICULTY_LABELS } from '@/data';
+import { CATEGORIES, DIFFICULTIES, DIFFICULTY_LABELS, LESSONS, TOTAL_CROWNS } from '@/data';
+import { useNow } from '@/hooks/use-now';
 import { useAccent, useTheme } from '@/hooks/use-theme';
 import {
   accuracyByCategory,
   accuracyByDifficulty,
+  DAILY_GOAL_OPTIONS,
+  dailyXp,
+  effectiveStreak,
+  heartsAvailable,
+  HEARTS_MAX,
+  lessonsCompleted,
   mostMissedQuestions,
+  msUntilNextHeart,
   overallAccuracy,
+  totalCrowns,
 } from '@/store/progress-state';
 import { useProgress } from '@/store/progress-provider';
 
 export default function StatsScreen() {
   const theme = useTheme();
   const resolveAccent = useAccent();
-  const { progress, resetProgress } = useProgress();
+  const now = useNow();
+  const { progress, resetProgress, chooseDailyGoal } = useProgress();
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   const overall = useMemo(() => overallAccuracy(progress), [progress]);
@@ -32,6 +42,10 @@ export default function StatsScreen() {
   const missed = useMemo(() => mostMissedQuestions(progress, 5), [progress]);
 
   const hasHistory = overall.seen > 0;
+  const streak = effectiveStreak(progress, now);
+  const hearts = heartsAvailable(progress, now);
+  const refillMs = msUntilNextHeart(progress, now);
+  const today = dailyXp(progress, now);
 
   return (
     <Screen bottomInset={BottomTabInset}>
@@ -39,20 +53,108 @@ export default function StatsScreen() {
         <ThemedText variant="overline" themeColor="textTertiary">
           Your progress
         </ThemedText>
-        <ThemedText variant="title">Progress</ThemedText>
+        <ThemedText variant="title">Profile</ThemedText>
+      </View>
+
+      <View style={styles.tiles}>
+        <StatTile
+          label="Total XP"
+          value={`${progress.xp}`}
+          icon="bolt.fill"
+          color={theme.xp}
+          detail={`${today} today`}
+          testID="stat-xp"
+        />
+        <StatTile
+          label="Day streak"
+          value={`${streak}`}
+          detail={`Best ${progress.longestStreak}`}
+          icon="flame.fill"
+          color={theme.streak}
+          testID="stat-streak"
+        />
+        <StatTile
+          label="Crowns"
+          value={`${totalCrowns(progress)}`}
+          detail={`of ${TOTAL_CROWNS}`}
+          icon="crown.fill"
+          color={theme.xp}
+          testID="stat-crowns"
+        />
+        <StatTile
+          label="Lessons cleared"
+          value={`${lessonsCompleted(progress)}`}
+          detail={`of ${LESSONS.length}`}
+          icon="checkmark.seal.fill"
+          color={theme.tint}
+          testID="stat-lessons"
+        />
+        <StatTile
+          label="Hearts"
+          value={`${hearts}`}
+          detail={
+            refillMs === null
+              ? 'full'
+              : `+1 in ${Math.max(1, Math.ceil(refillMs / 60_000))} min`
+          }
+          icon="heart.fill"
+          color={theme.heart}
+          testID="stat-hearts"
+        />
+      </View>
+
+      <View style={styles.section}>
+        <ThemedText variant="heading">Daily goal</ThemedText>
+        <ThemedText variant="caption" themeColor="textTertiary">
+          Hit it to keep your streak alive. {today} of {progress.dailyGoal} XP today.
+        </ThemedText>
+        <View style={styles.goalRow}>
+          {DAILY_GOAL_OPTIONS.map((option) => {
+            const selected = progress.dailyGoal === option;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => chooseDailyGoal(option)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${option} XP a day`}
+                testID={`goal-${option}`}
+                style={[
+                  styles.goalOption,
+                  {
+                    backgroundColor: selected ? withAlpha(theme.xp, 0.16) : theme.surface,
+                    borderColor: selected ? theme.xp : theme.border,
+                  },
+                ]}>
+                <ThemedText
+                  variant="captionStrong"
+                  color={selected ? theme.xp : theme.textSecondary}>
+                  {option} XP
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+        {hearts < HEARTS_MAX ? (
+          <ThemedText variant="caption" themeColor="textTertiary">
+            Hearts refill on their own, or clear a round of practice without a miss to earn one
+            back.
+          </ThemedText>
+        ) : null}
       </View>
 
       {!hasHistory ? (
-        <Surface style={styles.emptyCard} testID="stats-empty">
+        <Surface style={[styles.emptyCard, styles.section]} testID="stats-empty">
           <Icon name="chart.bar.fill" size={24} color={theme.textTertiary} />
           <ThemedText variant="bodyStrong">Nothing tracked yet</ThemedText>
           <ThemedText variant="caption" themeColor="textSecondary">
-            Finish a quiz and your accuracy, streak, and weakest topics will show up here.
+            Finish a lesson and your accuracy, weakest topics, and most-missed questions will show
+            up here.
           </ThemedText>
         </Surface>
       ) : (
         <>
-          <View style={styles.tiles}>
+          <View style={[styles.tiles, styles.section]}>
             <StatTile
               label="Overall accuracy"
               value={`${Math.round((overall.ratio ?? 0) * 100)}%`}
@@ -66,18 +168,10 @@ export default function StatsScreen() {
               testID="stat-answers"
             />
             <StatTile
-              label="Quizzes done"
+              label="Timed runs"
               value={`${progress.runs.length}`}
               icon="flag.checkered"
               testID="stat-runs"
-            />
-            <StatTile
-              label="Day streak"
-              value={`${progress.currentStreak}`}
-              detail={`Best ${progress.longestStreak}`}
-              icon="flame.fill"
-              color={theme.warning}
-              testID="stat-streak"
             />
           </View>
 
@@ -241,6 +335,17 @@ const styles = StyleSheet.create({
   section: {
     marginTop: Spacing.six,
     gap: Spacing.three,
+  },
+  goalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  goalOption: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three - 1,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
   },
   levelCard: {
     padding: 0,

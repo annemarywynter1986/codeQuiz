@@ -3,8 +3,15 @@ import {
   correctCount,
   createQuizState,
   currentQuestion,
+  heartsSpent,
+  isPerfect,
+  LESSON_CONFIG,
   maxScore,
+  missedQuestionIds,
+  PRACTICE_CONFIG,
+  progressRatio,
   quizReducer,
+  TIMED_CONFIG,
   type QuizState,
 } from './quiz-machine';
 
@@ -165,5 +172,161 @@ describe('maxScore', () => {
     state = quizReducer(state, { type: 'answer', choice: 3 });
 
     expect(state.score).toBeLessThanOrEqual(maxScore(state));
+  });
+});
+
+describe('lesson mode', () => {
+  const lessonConfig = { ...LESSON_CONFIG, hearts: 2 };
+  const start = () => createQuizState(twoQuestions, lessonConfig);
+
+  it('runs without a clock', () => {
+    const state = start();
+    expect(state.secondsLeft).toBeNull();
+    expect(quizReducer(state, { type: 'tick' })).toBe(state);
+  });
+
+  it('opens with the hearts it was given', () => {
+    expect(start().heartsLeft).toBe(2);
+  });
+
+  it('spends a heart on a wrong answer and keeps it on a right one', () => {
+    expect(quizReducer(start(), { type: 'answer', choice: 1 }).heartsLeft).toBe(2);
+    expect(quizReducer(start(), { type: 'answer', choice: 0 }).heartsLeft).toBe(1);
+  });
+
+  it('never spends past zero', () => {
+    let state: QuizState = { ...start(), heartsLeft: 0 };
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    expect(state.heartsLeft).toBe(0);
+  });
+
+  it('fails the run once the hearts are gone', () => {
+    let state = createQuizState(twoQuestions, { ...lessonConfig, hearts: 1 });
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    expect(state.heartsLeft).toBe(0);
+    // Still on the reveal, so the explanation can be read before the run ends.
+    expect(state.status).toBe('active');
+
+    state = quizReducer(state, { type: 'next' });
+    expect(state.status).toBe('failed');
+  });
+
+  it('sends a missed question to the back of the queue', () => {
+    let state = start();
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // q1 wrong
+    state = quizReducer(state, { type: 'next' });
+
+    expect(state.questions.map((question) => question.id)).toEqual(['q1', 'q2', 'q1']);
+    expect(state.planned).toHaveLength(2);
+    expect(currentQuestion(state)?.id).toBe('q2');
+  });
+
+  it('re-asks a question only once, however often it is missed', () => {
+    // Hearts to spare, so the run ends by running out of questions rather than
+    // by running out of lives.
+    let state = createQuizState(twoQuestions, { ...lessonConfig, hearts: 5 });
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // q1 wrong
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 3 }); // q2 right
+    state = quizReducer(state, { type: 'next' });
+
+    expect(currentQuestion(state)?.id).toBe('q1');
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // q1 wrong again
+    state = quizReducer(state, { type: 'next' });
+
+    expect(state.status).toBe('finished');
+    expect(state.questions).toHaveLength(3);
+  });
+
+  it('marks the second look as a retry and pays nothing for it', () => {
+    let state = start();
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 3 });
+    state = quizReducer(state, { type: 'next' });
+    const scoreBefore = state.score;
+    state = quizReducer(state, { type: 'answer', choice: 1 }); // q1, right this time
+
+    expect(state.answers.at(-1)).toMatchObject({ questionId: 'q1', isRetry: true, pointsEarned: 0 });
+    expect(state.score).toBe(scoreBefore);
+    expect(state.score).toBeLessThanOrEqual(maxScore(state));
+  });
+
+  it('does not re-queue when the config says not to', () => {
+    let state = createQuizState(twoQuestions, TIMED_CONFIG);
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    state = quizReducer(state, { type: 'next' });
+    expect(state.questions).toHaveLength(2);
+  });
+});
+
+describe('progressRatio', () => {
+  it('starts at zero and only moves for a question actually cleared', () => {
+    let state = createQuizState(twoQuestions, { ...LESSON_CONFIG, hearts: 5 });
+    expect(progressRatio(state)).toBe(0);
+
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // wrong
+    expect(progressRatio(state)).toBe(0);
+
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 3 }); // right
+    expect(progressRatio(state)).toBe(0.5);
+  });
+
+  it('counts a cleared question once, even on a second look', () => {
+    let state = createQuizState([twoQuestions[0]], { ...LESSON_CONFIG, hearts: 5 });
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 1 });
+    expect(progressRatio(state)).toBe(1);
+
+    expect(state.cleared).toEqual(['q1']);
+  });
+
+  it('is zero rather than NaN for an empty run', () => {
+    expect(progressRatio(createQuizState([]))).toBe(0);
+  });
+});
+
+describe('run summaries', () => {
+  it('lists the distinct questions missed', () => {
+    let state = createQuizState(twoQuestions, { ...LESSON_CONFIG, hearts: 5 });
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // q2 wrong too
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 0 }); // q1 again, wrong
+
+    expect(missedQuestionIds(state)).toEqual(['q1', 'q2']);
+  });
+
+  it('calls a clean run perfect', () => {
+    let state = createQuizState(twoQuestions, PRACTICE_CONFIG);
+    state = quizReducer(state, { type: 'answer', choice: 1 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 3 });
+    expect(isPerfect(state)).toBe(true);
+  });
+
+  it('does not call a run with a miss perfect, even once corrected', () => {
+    let state = createQuizState(twoQuestions, PRACTICE_CONFIG);
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 3 });
+    state = quizReducer(state, { type: 'next' });
+    state = quizReducer(state, { type: 'answer', choice: 1 });
+    expect(isPerfect(state)).toBe(false);
+  });
+
+  it('does not call an untouched run perfect', () => {
+    expect(isPerfect(createQuizState(twoQuestions))).toBe(false);
+  });
+
+  it('reports hearts spent, and nothing for a run without them', () => {
+    let state = createQuizState(twoQuestions, { ...LESSON_CONFIG, hearts: 3 });
+    state = quizReducer(state, { type: 'answer', choice: 0 });
+    expect(heartsSpent(state)).toBe(1);
+
+    expect(heartsSpent(createQuizState(twoQuestions, PRACTICE_CONFIG))).toBe(0);
   });
 });

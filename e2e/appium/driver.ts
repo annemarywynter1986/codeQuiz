@@ -129,7 +129,7 @@ export async function waitForTabBar(app: App, timeout = 30_000) {
 }
 
 /** Taps a tab in the native tab bar by its visible label. */
-export async function openTab(app: App, label: 'Practice' | 'Progress' | 'Scores') {
+export async function openTab(app: App, label: 'Learn' | 'Practice' | 'Scores' | 'Profile') {
   await waitForTabBar(app);
   const tab = app.$(
     `-ios class chain:**/XCUIElementTypeTabBar/XCUIElementTypeButton[\`label == "${label}"\`]`
@@ -138,10 +138,6 @@ export async function openTab(app: App, label: 'Practice' | 'Progress' | 'Scores
   await tab.click();
 }
 
-/**
- * Returns to the Practice tab root from wherever the app currently is,
- * dismissing the quiz or results screen first if one is open.
- */
 /**
  * Dismisses the software keyboard if it is up.
  *
@@ -184,40 +180,55 @@ async function waitForAnyTestId(app: App, testIds: string[], timeout = 30_000) {
 }
 
 /**
- * Returns to the Practice tab root from wherever the app currently is.
+ * Returns to the Learn tab root — the learning path — from wherever the app
+ * currently is.
  *
- * The screen stack is: tabs → category (pushed, covers the tab bar) → quiz and
- * results (full-screen modals). Each dismissal is animated, so this waits for
- * the destination screen's own element rather than probing immediately — and it
- * must not wait on the tab bar, which the category screen legitimately hides.
+ * The screen stack is: tabs → category (pushed, covers the tab bar) → lessons,
+ * quizzes and their end screens (full-screen modals). Each dismissal is
+ * animated, so this waits for the destination screen's own element rather than
+ * probing immediately — and it must not wait on the tab bar, which the category
+ * screen legitimately hides.
  */
 export async function goHome(app: App) {
   await dismissKeyboard(app);
 
   // Identify the current screen by an element that is reliably ON screen, not
-  // by the control being tapped: the results actions sit below the fold, so
-  // testing their visibility gives a false negative and skips this branch.
-  if (await isTestIdDisplayed(app, 'results-score')) {
-    await tapMaybeOffscreen(app, 'results-home');
-    await waitForTestId(app, 'start-mixed-quiz', 30_000);
-    return;
+  // by the control being tapped: end-screen actions can sit below the fold, so
+  // testing their visibility gives a false negative and skips the branch.
+  for (const [marker, action] of [
+    ['results-score', 'results-home'],
+    ['lesson-complete', 'lesson-home'],
+    ['lesson-failed', 'failed-home'],
+    ['practice-complete', 'practice-home'],
+  ] as const) {
+    if (await isTestIdDisplayed(app, marker)) {
+      await tapMaybeOffscreen(app, action);
+      await waitForTestId(app, 'continue-lesson', 30_000);
+      return;
+    }
   }
 
   if (await isTestIdDisplayed(app, 'quiz-question')) {
-    // Closing the quiz pops back to whichever screen launched it.
+    // Closing a run pops back to whichever screen launched it.
     await tapTestId(app, 'quiz-close');
-    await waitForAnyTestId(app, ['level-easy', 'start-mixed-quiz']);
+    await waitForAnyTestId(app, ['level-easy', 'start-mixed-quiz', 'continue-lesson']);
   }
 
   if (await isTestIdDisplayed(app, 'level-easy')) {
     await tapTestId(app, 'category-back');
     await waitForTestId(app, 'start-mixed-quiz', 30_000);
-    return;
   }
 
-  if (!(await isTestIdDisplayed(app, 'start-mixed-quiz'))) {
-    await openTab(app, 'Practice');
+  if (!(await isTestIdDisplayed(app, 'continue-lesson'))) {
+    await openTab(app, 'Learn');
   }
+  await waitForTestId(app, 'continue-lesson', 30_000);
+}
+
+/** Returns to the Practice tab, where the timed challenge and free play live. */
+export async function goPractice(app: App) {
+  await goHome(app);
+  await openTab(app, 'Practice');
   await waitForTestId(app, 'start-mixed-quiz', 30_000);
 }
 
@@ -237,7 +248,7 @@ export async function advance(app: App) {
  * Always picks the same choice so the outcome is deterministic.
  */
 export async function playEasyLevel(app: App, categoryId: string, choiceIndex = 0) {
-  await goHome(app);
+  await goPractice(app);
   await tapTestId(app, `category-card-${categoryId}`);
   await tapTestId(app, 'level-easy');
 
@@ -246,4 +257,30 @@ export async function playEasyLevel(app: App, categoryId: string, choiceIndex = 
     await advance(app);
   }
   await waitForTestId(app, 'results-score', 30_000);
+}
+
+/**
+ * Plays the next lesson on the path to whichever end screen it reaches.
+ *
+ * A lesson re-asks what you miss and can stop early on hearts, so the loop runs
+ * until an end screen appears rather than for a fixed number of questions.
+ */
+export async function playNextLesson(app: App, choiceIndex = 0) {
+  await goHome(app);
+  await tapTestId(app, 'continue-lesson');
+  await waitForTestId(app, 'quiz-question');
+
+  for (let guard = 0; guard < 30; guard++) {
+    await answerCurrentQuestion(app, choiceIndex);
+    await advance(app);
+
+    const reached = await waitForAnyTestId(
+      app,
+      ['quiz-question', 'lesson-complete', 'lesson-failed'],
+      30_000
+    );
+    if (reached === 'lesson-complete') return 'complete' as const;
+    if (reached === 'lesson-failed') return 'failed' as const;
+  }
+  throw new Error('Lesson did not reach an end screen within 30 questions');
 }

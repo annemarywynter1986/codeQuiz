@@ -1,26 +1,50 @@
 # QA Testing Quiz
 
-An iOS study app for QA testing types. 108 scenario-based questions across 12
-categories, each at three difficulty levels, and every question explains *why*
-the answer is right.
+A Duolingo-style study app for QA testing types. 108 scenario-based questions
+across 12 categories, arranged into a learning path you work through lesson by
+lesson — and every question explains *why* the answer is right.
 
 Built with Expo (SDK 57) / React Native, TypeScript, and Expo Router.
 
 ## What's in it
 
+### The learning path
+
+- **4 sections → 12 units → 48 lessons.** A unit is one testing type. Its three
+  lessons ramp easy → medium → hard, then a **unit review** mixes the whole type
+  back together.
+- **Unlocking.** A node opens once the one before it has been cleared, so the
+  path is walked in order rather than browsed.
+- **Crowns.** Every lesson levels up to 3 crowns by replaying it; a unit is
+  gilded when all of its lessons are maxed. 144 crowns in total.
+- **Hearts.** 5 lives, one spent per wrong answer, and the lesson ends when they
+  run out. One comes back every 30 minutes, or immediately for a clean round of
+  practice.
+- **Untimed lessons.** No clock, and a missed question is re-asked later in the
+  same lesson — you cannot finish without seeing it again.
+- **XP and a daily goal.** XP per lesson plus a bonus for a flawless run, against
+  a goal of 10/20/30/50 XP a day.
+- **A streak that tracks the goal**, not merely opening the app, and that lapses
+  once a day is skipped.
+
+### Practice and challenge
+
+- **Mistakes deck.** Anything you miss lands here and needs two correct practice
+  answers to retire. Practice never costs a heart.
+- **Timed challenge.** 12 questions on the clock, scored by level
+  (10/20/30 points; 25/35/45 seconds), feeding a local leaderboard.
+- **Free play by type** — any category at any level, no hearts, no unlocking.
+
+### Throughout
+
 - **12 categories** — Smoke & Sanity, Functional, Regression, Integration,
   End-to-End, API, Exploratory, Acceptance & UAT, Performance, Accessibility,
   Security, Bugs & Triage.
-- **Three levels per category** — easy, medium, hard. Longer clocks and more
-  points as difficulty rises (10/20/30 points; 25/35/45 seconds).
 - **An explanation for every question**, shown whether you were right or wrong.
-- **Mixed quiz** — 12 questions drawn from every category, ramping easy → hard.
-- **All-levels run** — a category's full 9 questions in one sitting.
-- **Progress tracking** — overall accuracy, accuracy per category and per level,
-  quizzes completed, day streak, and the questions you miss most.
-- **Local leaderboard** — saved scores, ranked, on the device.
-- Native iOS feel: SF Symbols, haptics, spring transitions, a native tab bar,
-  and full light/dark support.
+- **Progress tracking** — XP, crowns, lessons cleared, hearts, streak, overall
+  accuracy, accuracy per category and per level, and the questions you miss most.
+- Native iOS feel: SF Symbols, haptics, spring transitions, chunky pressable
+  buttons, a native tab bar, and full light/dark support.
 
 Everything is stored on-device via `AsyncStorage`. There is no account, no
 network call, and no analytics.
@@ -29,26 +53,41 @@ network call, and no analytics.
 
 ```
 src/
-├── app/                    Expo Router routes
-│   ├── _layout.tsx         Root stack + providers
-│   ├── (tabs)/             Practice · Progress · Scores
-│   ├── category/[id].tsx   Level picker for one category
-│   ├── quiz.tsx            The quiz itself
-│   └── results.tsx         Score, misses review, save
-├── components/             Design-system primitives
-├── constants/theme.ts      Colour, type, spacing, radius tokens
-├── data/                   Question bank (one file per category)
-├── quiz/quiz-machine.ts    Pure quiz reducer
-└── store/                  Persistence + derived stats
+├── app/                        Expo Router routes
+│   ├── _layout.tsx             Root stack + providers
+│   ├── (tabs)/                 Learn · Practice · Scores · Profile
+│   │   ├── index.tsx           The learning path
+│   │   ├── practice.tsx        Mistakes deck, timed challenge, free play
+│   │   ├── leaderboard.tsx     Saved scores
+│   │   └── stats.tsx           Profile: XP, crowns, hearts, goal, accuracy
+│   ├── category/[id].tsx       Level picker for one category
+│   ├── lesson.tsx              A path lesson, or a practice round
+│   ├── lesson-complete.tsx     Celebration, or the out-of-hearts screen
+│   ├── practice-complete.tsx   Practice round summary
+│   ├── quiz.tsx                The timed challenge
+│   └── results.tsx             Score, misses review, save
+├── components/                 Design-system primitives
+├── constants/theme.ts          Colour, type, spacing, radius tokens
+├── data/
+│   ├── questions/              Question bank (one file per category)
+│   └── path.ts                 Sections → units → lessons, derived from the bank
+├── quiz/
+│   ├── quiz-machine.ts         Pure run reducer (hearts, re-asks, scoring)
+│   └── quiz-runner.tsx         The shared answering surface
+└── store/                      Persistence + derived progress
 e2e/
-├── playwright/             Web-target end-to-end specs
-└── appium/                 iOS simulator specs (XCUITest)
-legacy-web/                 The original HTML/CSS/JS quiz, kept for reference
+├── playwright/                 Web-target end-to-end specs
+└── appium/                     iOS simulator specs (XCUITest)
+legacy-web/                     The original HTML/CSS/JS quiz, kept for reference
 ```
 
-The quiz engine (`src/quiz/quiz-machine.ts`) and the stats layer
-(`src/store/progress-state.ts`) are pure functions, which is why they carry the
-bulk of the unit tests.
+The run engine (`src/quiz/quiz-machine.ts`), the path derivation
+(`src/data/path.ts`) and the progress layer (`src/store/progress-state.ts`) are
+pure functions, which is why they carry the bulk of the unit tests.
+
+One `QuizRunner` serves lessons, practice and the timed challenge; the
+differences between them live entirely in a `QuizConfig` (`timed`, `hearts`,
+`requeueMistakes`).
 
 ## Setup
 
@@ -102,23 +141,28 @@ npm test
 npm run test:coverage
 ```
 
-77 tests over the quiz reducer (scoring, timeouts, double-tap guards, advancing),
-the persistence layer (streak arithmetic, accuracy selectors, corrupt-payload
-handling, leaderboard ranking and caps), question-bank integrity (unique ids,
-answer indices in range, no duplicate choices, full difficulty coverage), and the
+158 tests over the run reducer (scoring, timeouts, hearts, re-asked misses,
+double-tap guards, progress arithmetic), the progress layer (XP and daily goals,
+goal-driven streaks, heart refill over time, crowns and unlocking, the mistakes
+deck, accuracy selectors, corrupt-payload handling, v1 → v2 migration, leaderboard
+ranking and caps), the path derivation (every category reachable, no empty
+lessons, review sampling and ramp), question-bank integrity (unique ids, answer
+indices in range, no duplicate choices, full difficulty coverage), and the
 presentational components.
 
 ### End-to-end — Playwright
 
 ```bash
-npm run test:web        # 36 specs
+npm run test:web        # 64 specs
 npm run test:web:ui     # interactive
 ```
 
 Drives the app through Expo's **web target**, which runs the same screens,
-router, and store as the native build. Covers the full journey: category → level
-→ answer → explanation → results → save score → leaderboard → stats → reset,
-plus persistence across reloads and the per-question timer.
+router, and store as the native build. Covers the path (units, locked nodes,
+unlocking, the daily goal), a lesson end to end (hearts spent, misses re-asked,
+XP and crowns awarded, running out of hearts), the mistakes deck, and the timed
+journey: category → level → answer → explanation → results → save score →
+leaderboard → profile → reset, plus persistence across reloads and the timer.
 
 Playwright cannot drive a native binary, so it does not cover SF Symbols,
 haptics, or the native tab bar — that is the Appium layer's job.
@@ -147,7 +191,7 @@ prebuilt artefact with `APP_PATH=/path/to/QATestingQuiz.app`.
 npm run test:all        # typecheck + unit + web e2e
 ```
 
-## Shipping to the App Store
+## Shipping to the App Store (iOS)
 
 1. **Apple Developer Program** membership ($99/year) — required to submit.
 2. **Set your identifiers.** `app.json` uses
@@ -175,6 +219,32 @@ the export-compliance prompt on every upload.
 The app is currently **iPhone-only** (`ios.supportsTablet: false`). Setting that
 to `true` enables iPad, but App Store Connect then also requires iPad
 screenshots.
+
+## Shipping to Google Play (Android)
+
+The codebase is already cross-platform — React Native, and no iOS-only APIs
+outside the `Icon` component, which degrades to blank space rather than breaking.
+Two things need doing before an Android build is presentable:
+
+1. **`app.json` needs an `android` block** — at minimum a `package` identifier
+   (e.g. `com.annemarywynter.qatestingquiz`), an adaptive icon, and
+   `edgeToEdgeEnabled`.
+2. **Icons.** SF Symbols do not exist on Android, so every glyph in the app would
+   render as empty space. `src/components/icon.tsx` is the single place to fix
+   this: map each `SFSymbol` name to a Material or Lucide equivalent there and
+   the whole app picks it up.
+
+Then:
+
+```bash
+npx eas-cli@latest build --platform android --profile production
+npx eas-cli@latest submit --platform android --profile production
+```
+
+Google Play also needs a **Play Console** account (one-off $25), a signing key
+(EAS manages one for you), a feature graphic (1024×500), phone screenshots, and
+the same privacy-policy URL and data-safety declaration as the App Store — again
+all "no data collected", since nothing leaves the device.
 
 ## Notes
 

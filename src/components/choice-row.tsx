@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { darken } from '@/components/pill';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -55,6 +56,8 @@ export function ChoiceRow({ index, label, state, disabled, onPress }: ChoiceRowP
     },
   }[state];
 
+  const isRevealed = state !== 'idle';
+
   return (
     <Pressable
       onPress={onPress}
@@ -64,34 +67,50 @@ export function ChoiceRow({ index, label, state, disabled, onPress }: ChoiceRowP
       accessibilityLabel={`${PREFIXES[index]}. ${label}`}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
-        styles.row,
+        styles.shelf,
         {
-          backgroundColor: pressed && !disabled ? theme.surfacePressed : palette.background,
-          borderColor: palette.border,
-          borderWidth: state === 'idle' || state === 'muted' ? StyleSheet.hairlineWidth : 1.5,
-          transform: [{ scale: pressed && !disabled ? 0.99 : 1 }],
+          backgroundColor: darken(palette.border, 0.12),
+          paddingTop: pressed && !disabled ? DEPTH : 0,
+          paddingBottom: pressed && !disabled ? 0 : DEPTH,
         },
       ]}>
-      <View style={[styles.badge, { backgroundColor: palette.badge }]}>
-        {state === 'correct' ? (
-          <Icon name="checkmark" size={13} color={palette.badgeText} />
-        ) : state === 'incorrect' ? (
-          <Icon name="xmark" size={13} color={palette.badgeText} />
-        ) : (
-          <ThemedText variant="captionStrong" color={palette.badgeText}>
-            {PREFIXES[index]}
-          </ThemedText>
-        )}
-      </View>
+      <View
+        style={[
+          styles.row,
+          {
+            backgroundColor: palette.background,
+            borderColor: palette.border,
+            borderWidth: isRevealed ? 1.5 : StyleSheet.hairlineWidth,
+          },
+        ]}>
+        <View style={[styles.badge, { backgroundColor: palette.badge }]}>
+          {state === 'correct' ? (
+            <Icon name="checkmark" size={13} color={palette.badgeText} />
+          ) : state === 'incorrect' ? (
+            <Icon name="xmark" size={13} color={palette.badgeText} />
+          ) : (
+            <ThemedText variant="captionStrong" color={palette.badgeText}>
+              {PREFIXES[index]}
+            </ThemedText>
+          )}
+        </View>
 
-      <ThemedText variant="body" color={palette.text} style={styles.label}>
-        {label}
-      </ThemedText>
+        <ThemedText variant="body" color={palette.text} style={styles.label}>
+          {label}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }
 
+/** Matches the shelf under `Button`, so taps feel the same everywhere. */
+const DEPTH = 4;
+
 const styles = StyleSheet.create({
+  shelf: {
+    borderRadius: Radius.md + DEPTH / 2,
+    borderCurve: 'continuous',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

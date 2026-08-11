@@ -30,8 +30,13 @@ export const Colors = {
     textOnAccent: '#FFFFFF',
 
     /** Brand accent, used for primary actions. */
-    tint: '#4C4CF5',
-    tintPressed: '#3A3AD6',
+    tint: '#2A800B',
+    tintPressed: '#22690A',
+    /**
+     * The brand green at full brightness. Decorative only — it is too light to
+     * carry text, so it fills completed path nodes and progress tracks.
+     */
+    brandBright: '#5BC834',
 
     success: '#1B873F',
     successSurface: '#E4F5E9',
@@ -39,6 +44,13 @@ export const Colors = {
     dangerSurface: '#FDE7E7',
     warning: '#B26A00',
     warningSurface: '#FCF1DC',
+
+    /** Lives. */
+    heart: '#D8342F',
+    /** Experience points and crowns. */
+    xp: '#A96C00',
+    /** Day streak. */
+    streak: '#D2601A',
 
     shadow: '#11111A',
   },
@@ -52,10 +64,15 @@ export const Colors = {
     text: '#F7F7FA',
     textSecondary: '#A8A8B4',
     textTertiary: '#75757F',
-    textOnAccent: '#FFFFFF',
+    /**
+     * Dark-mode accents are bright pastels, so near-black reads on them far
+     * better than white does — the same role, inverted.
+     */
+    textOnAccent: '#0B0B0F',
 
-    tint: '#8A8AFF',
-    tintPressed: '#A5A5FF',
+    tint: '#7FD84F',
+    tintPressed: '#96E56C',
+    brandBright: '#7FD84F',
 
     success: '#4ADE80',
     successSurface: '#12281B',
@@ -63,6 +80,10 @@ export const Colors = {
     dangerSurface: '#2B1414',
     warning: '#FBBF24',
     warningSurface: '#2A2010',
+
+    heart: '#FF7A7A',
+    xp: '#FFC940',
+    streak: '#FF9E5C',
 
     shadow: '#000000',
   },
@@ -123,5 +144,12 @@ export const Radius = {
   pill: 999,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/**
+ * Extra bottom padding a tabbed screen needs to clear the tab bar.
+ *
+ * The web fallback for native tabs puts its bar at the *top*, so the value
+ * there is only a token amount — but it has to be non-zero, because `Screen`
+ * uses it as the signal to also pad the top out from under that bar.
+ */
+export const BottomTabInset = Platform.select({ ios: 50, android: 80, web: 16 }) ?? 0;
 export const MaxContentWidth = 640;

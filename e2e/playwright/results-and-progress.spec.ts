@@ -1,9 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { advance, answerCurrentQuestion, el, openTab, readNumber, resetStorage } from './helpers';
+import {
+  advance,
+  answerCurrentQuestion,
+  el,
+  openPractice,
+  openTab,
+  readNumber,
+  resetStorage,
+} from './helpers';
 
-/** Plays the 3-question easy Smoke level to completion. */
+/** Plays the 3-question easy Smoke level, from the Practice tab, to completion. */
 async function playEasySmoke(page: Page, choiceIndex = 0) {
+  await openPractice(page);
   await el(page, 'category-card-smoke').click();
   await el(page, 'level-easy').click();
   await expect(el(page, 'quiz-question')).toBeVisible();
@@ -50,10 +59,10 @@ test.describe('results', () => {
     await expect(el(page, 'quiz-score')).toContainText('0 pts');
   });
 
-  test('home returns to the category list', async ({ page }) => {
+  test('home returns to the learning path', async ({ page }) => {
     await playEasySmoke(page);
     await el(page, 'results-home').click();
-    await expect(el(page, 'start-mixed-quiz')).toBeVisible();
+    await expect(el(page, 'continue-lesson')).toBeVisible();
   });
 });
 
@@ -105,7 +114,7 @@ test.describe('progress tracking', () => {
   });
 
   test('starts empty', async ({ page }) => {
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
     await expect(el(page, 'stats-empty')).toBeVisible();
     await expect(page.getByText('Nothing tracked yet')).toBeVisible();
   });
@@ -113,17 +122,18 @@ test.describe('progress tracking', () => {
   test('records a completed run', async ({ page }) => {
     await playEasySmoke(page);
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await expect(el(page, 'stat-answers')).toContainText('3');
     await expect(el(page, 'stat-runs')).toContainText('1');
-    await expect(el(page, 'stat-streak')).toContainText('1');
+    // The streak tracks the daily XP goal, and 3 easy questions do not reach it.
+    await expect(el(page, 'stat-streak-value')).toContainText('0');
   });
 
   test('accuracy is 0% when every answer is wrong', async ({ page }) => {
     await playEasySmoke(page, 3);
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await expect(el(page, 'stat-accuracy')).toContainText('0%');
   });
@@ -131,7 +141,7 @@ test.describe('progress tracking', () => {
   test('surfaces most-missed questions after wrong answers', async ({ page }) => {
     await playEasySmoke(page, 3);
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await expect(el(page, 'stats-most-missed')).toBeVisible();
     await expect(el(page, 'stats-most-missed')).toContainText(/Missed \d+ of \d+/);
@@ -147,15 +157,16 @@ test.describe('progress tracking', () => {
     await expect(el(page, 'results-score')).toBeVisible();
 
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await expect(el(page, 'stat-answers')).toContainText('6');
     await expect(el(page, 'stat-runs')).toContainText('2');
   });
 
-  test('home screen reflects category accuracy after a run', async ({ page }) => {
+  test('the practice tab reflects category accuracy after a run', async ({ page }) => {
     await playEasySmoke(page);
     await el(page, 'results-home').click();
+    await openPractice(page);
 
     await expect(el(page, 'category-card-smoke')).toContainText(/% correct · 3 answered/);
   });
@@ -165,8 +176,8 @@ test.describe('progress tracking', () => {
     await el(page, 'results-home').click();
 
     await page.reload();
-    await expect(el(page, 'start-mixed-quiz')).toBeVisible({ timeout: 90_000 });
-    await openTab(page, 'Progress');
+    await expect(el(page, 'continue-lesson')).toBeVisible({ timeout: 90_000 });
+    await openTab(page, 'Profile');
 
     await expect(el(page, 'stat-answers')).toContainText('3');
   });
@@ -174,7 +185,7 @@ test.describe('progress tracking', () => {
   test('reset clears everything after confirmation', async ({ page }) => {
     await playEasySmoke(page);
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await el(page, 'stats-reset').click();
     await expect(page.getByText('Reset all progress?')).toBeVisible();
@@ -186,7 +197,7 @@ test.describe('progress tracking', () => {
   test('reset can be cancelled', async ({ page }) => {
     await playEasySmoke(page);
     await el(page, 'results-home').click();
-    await openTab(page, 'Progress');
+    await openTab(page, 'Profile');
 
     await el(page, 'stats-reset').click();
     await el(page, 'stats-reset-cancel').click();

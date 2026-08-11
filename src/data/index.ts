@@ -1,4 +1,16 @@
 import { CATEGORIES, CATEGORY_BY_ID, getCategory } from './categories';
+import {
+  buildPath,
+  MAX_CROWNS,
+  REVIEW_LENGTH,
+  XP_PER_LESSON,
+  XP_PER_REVIEW,
+  XP_PERFECT_BONUS,
+  type Lesson,
+  type LessonKind,
+  type Section,
+  type Unit,
+} from './path';
 import { accessibilityQuestions } from './questions/accessibility';
 import { apiQuestions } from './questions/api';
 import { e2eQuestions } from './questions/e2e';
@@ -29,11 +41,16 @@ export {
   CATEGORY_IDS,
   DIFFICULTIES,
   DIFFICULTY_LABELS,
+  MAX_CROWNS,
   POINTS_BY_DIFFICULTY,
+  REVIEW_LENGTH,
   SECONDS_BY_DIFFICULTY,
+  XP_PER_LESSON,
+  XP_PER_REVIEW,
+  XP_PERFECT_BONUS,
   getCategory,
 };
-export type { Category, CategoryId, Difficulty, Question };
+export type { Category, CategoryId, Difficulty, Lesson, LessonKind, Question, Section, Unit };
 
 export const ALL_QUESTIONS: readonly Question[] = [
   ...smokeQuestions,
@@ -108,3 +125,60 @@ export const buildQuizQuestions = (
 
 export const maxScoreFor = (questions: readonly Question[]) =>
   questions.reduce((total, question) => total + POINTS_BY_DIFFICULTY[question.difficulty], 0);
+
+// ---------------------------------------------------------------------------
+// The learning path
+// ---------------------------------------------------------------------------
+
+/** Question ids for one category, grouped by level, in bank order. */
+const idsByDifficultyFor = (categoryId: CategoryId) => {
+  const grouped = {} as Record<Difficulty, readonly string[]>;
+  for (const difficulty of DIFFICULTIES) {
+    grouped[difficulty] = questionsFor(categoryId, difficulty).map((question) => question.id);
+  }
+  return grouped;
+};
+
+export const SECTIONS = buildPath(idsByDifficultyFor);
+
+/** Every unit in path order, so "Unit 7" means the same thing everywhere. */
+export const UNITS: readonly Unit[] = SECTIONS.flatMap((section) => section.units);
+
+/** Every lesson node in path order — the sequence unlocking walks. */
+export const LESSONS: readonly Lesson[] = UNITS.flatMap((unit) => unit.lessons);
+
+export const LESSON_BY_ID = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
+
+export const UNIT_BY_ID = Object.fromEntries(UNITS.map((unit) => [unit.id, unit])) as Record<
+  CategoryId,
+  Unit
+>;
+
+export const SECTION_OF_UNIT = Object.fromEntries(
+  SECTIONS.flatMap((section) => section.units.map((unit) => [unit.id, section]))
+) as Record<CategoryId, Section>;
+
+/** Position of a lesson in the path, or -1 for an id that no longer exists. */
+export const lessonPosition = (lessonId: string) =>
+  LESSONS.findIndex((lesson) => lesson.id === lessonId);
+
+/** Every crown the path has to give. */
+export const TOTAL_CROWNS = LESSONS.length * MAX_CROWNS;
+
+/**
+ * Draws one run for a lesson. Plain lessons ask their whole (single-level) pool
+ * in a random order; a review samples across the unit and ramps easy → hard so
+ * it opens gently.
+ */
+export const buildLessonQuestions = (lesson: Lesson): Question[] => {
+  const pool = lesson.questionIds
+    .map((id) => QUESTION_BY_ID.get(id))
+    .filter((question): question is Question => question !== undefined);
+
+  if (lesson.kind === 'lesson') return shuffle(pool);
+
+  const drawn = shuffle(pool).slice(0, lesson.length);
+  return drawn.sort(
+    (a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty)
+  );
+};

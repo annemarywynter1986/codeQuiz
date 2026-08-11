@@ -4,6 +4,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Icon } from './icon';
+import { darken } from './pill';
 import { ThemedText } from './themed-text';
 
 type ButtonProps = {
@@ -16,6 +17,13 @@ type ButtonProps = {
   disabled?: boolean;
   testID?: string;
 };
+
+/**
+ * Height of the shelf under a button. The face sits on top of it and sinks into
+ * it when pressed, so the button reads as a physical block rather than a rect
+ * that dims. Total height never changes: the padding moves from bottom to top.
+ */
+const DEPTH = 4;
 
 export function Button({
   label,
@@ -30,10 +38,12 @@ export function Button({
 
   const fill = color ?? theme.tint;
   const palette = {
-    primary: { background: fill, border: 'transparent', text: theme.textOnAccent },
-    secondary: { background: theme.surface, border: theme.border, text: theme.text },
-    ghost: { background: 'transparent', border: 'transparent', text: fill },
+    primary: { face: fill, shelf: darken(fill, 0.28), text: theme.textOnAccent },
+    secondary: { face: theme.surface, shelf: theme.border, text: theme.text },
+    ghost: { face: 'transparent', shelf: 'transparent', text: fill },
   }[variant];
+
+  const flat = variant === 'ghost';
 
   return (
     <Pressable
@@ -44,32 +54,45 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled) }}
       style={({ pressed }) => [
-        styles.button,
+        styles.shelf,
         {
-          backgroundColor: palette.background,
-          borderColor: palette.border,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed && !disabled ? 0.98 : 1 }],
+          backgroundColor: palette.shelf,
+          paddingTop: flat || !pressed ? 0 : DEPTH,
+          paddingBottom: flat ? 0 : pressed ? 0 : DEPTH,
+          opacity: disabled ? 0.45 : 1,
         },
       ]}>
-      <View style={styles.content}>
-        {icon ? <Icon name={icon} size={17} color={palette.text} /> : null}
-        <ThemedText variant="bodyStrong" color={palette.text}>
-          {label}
-        </ThemedText>
+      <View
+        style={[
+          styles.face,
+          {
+            backgroundColor: palette.face,
+            borderColor: variant === 'secondary' ? theme.border : 'transparent',
+          },
+        ]}>
+        <View style={styles.content}>
+          {icon ? <Icon name={icon} size={17} color={palette.text} /> : null}
+          <ThemedText variant="bodyStrong" color={palette.text}>
+            {label}
+          </ThemedText>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
+  shelf: {
+    borderRadius: Radius.md + DEPTH / 2,
+    borderCurve: 'continuous',
+    width: '100%',
+  },
+  face: {
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderCurve: 'continuous',
     paddingVertical: Spacing.four - 2,
     paddingHorizontal: Spacing.five,
-    width: '100%',
   },
   content: {
     flexDirection: 'row',

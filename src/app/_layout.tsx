@@ -18,8 +18,20 @@ export default function RootLayout() {
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="category/[id]" />
-              {/* The quiz and its results own the whole screen: no tab bar to
-                  wander off into, and no swipe-back mid-question. */}
+              {/* Runs and their result screens own the whole screen: no tab bar
+                  to wander off into, and no swipe-back mid-question. */}
+              <Stack.Screen
+                name="lesson"
+                options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="lesson-complete"
+                options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="practice-complete"
+                options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+              />
               <Stack.Screen
                 name="quiz"
                 options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
